@@ -1,4 +1,4 @@
-// Home security system, version 2: PIN keypad, door/window tilt sensor,
+// Home security system: PIN keypad, door/window tilt sensor,
 // I2C display and simulated text alerts.
 #include <Wire.h>
 #include <LiquidCrystal_I2C.h>

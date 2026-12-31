@@ -1,4 +1,4 @@
-// A pretend Uno for testing the version 2 sketch on a computer.
+// A pretend Uno for testing the sketch on a computer.
 #pragma once
 #include <cstdio>
 #include <cstring>
