@@ -80,3 +80,11 @@ test('simulator does exactly what the compiled C++ sketch does', () => {
 test('index.html is up to date (run: node build.js)', () => {
   assert.equal(fs.readFileSync(path.join(root, 'index.html'), 'utf8'), build());
 });
+
+test('version 2: keypad, tilt sensor and texts', () => {
+  const exe = path.join(os.tmpdir(), 'home-security-v2-' + process.pid);
+  execFileSync('c++', ['-std=c++17', '-x', 'c++', '-I', path.join(__dirname, 'v2/stub'), path.join(__dirname, 'v2/host.cpp'), '-o', exe]);
+  try { execFileSync(exe); }
+  catch (e) { assert.fail(e.stdout ? e.stdout.toString() : e.message); }
+  finally { fs.unlinkSync(exe); }
+});
