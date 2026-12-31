@@ -4,6 +4,8 @@ An Arduino Uno that watches a house for intruders, fire, smoke and forced doors,
 
 ![The circuit in Tinkercad: keypad, Arduino Uno, sensors, LEDs, buzzer and display](images/circuit.png)
 
+[Open the circuit in Tinkercad](https://www.tinkercad.com/things/9njHJi4CjzK) to run it yourself.
+
 ## How to use it
 
 Type `1234` then `#` on the keypad to arm or disarm. Press `*` to clear a typo. Change `PIN_CODE` at the top of the sketch before using it for real.
