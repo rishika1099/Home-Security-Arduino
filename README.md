@@ -2,6 +2,8 @@
 
 An Arduino Uno that watches a house for intruders, fire, smoke and forced doors, and warns with a buzzer, LEDs, a 16x2 display and text alerts. Built in Tinkercad Circuits for the Internet of Things course (CSE3009) at VIT Vellore.
 
+![The circuit running in Tinkercad with an intruder close by: all three LEDs lit, the buzzer sounding and Motion Detected on the display](images/circuit.png)
+
 ## How to use it
 
 Type `1234` then `#` on the keypad to arm or disarm. Press `*` to clear a typo. Change `PIN_CODE` at the top of the sketch before using it for real.
