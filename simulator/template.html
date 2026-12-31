@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home Security System</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: #1d2b36; background: #fff; }
+  main { max-width: 1240px; margin: 0 auto; padding: 20px; }
+  h1 { font-size: 22px; margin: 0; }
+  header p { margin: 2px 0 14px; color: #52626f; }
+  #circuit { display: block; width: 100%; background: #f3f5f7; border: 1px solid #d9dfe4; border-radius: 8px; }
+  .panel { display: grid; grid-template-columns: 1.5fr 1fr; gap: 24px; margin-top: 18px; }
+  @media (max-width: 760px) { .panel { grid-template-columns: 1fr; } }
+  h2 { font-size: 15px; margin: 0 0 8px; }
+  .scenes { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  button { font: inherit; padding: 6px 12px; border: 1px solid #b9c4cc; border-radius: 6px; background: #fff; color: inherit; cursor: pointer; }
+  button:hover { background: #eef3f6; }
+  button[aria-pressed=true] { background: #1f6b9c; border-color: #1f6b9c; color: #fff; }
+  :focus-visible { outline: 3px solid #7db8dc; outline-offset: 2px; }
+  .row { display: grid; grid-template-columns: 120px 1fr 78px; gap: 12px; align-items: center; min-height: 34px; }
+  .row output { text-align: right; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: #1f6b9c; }
+  input[type=checkbox] { width: 18px; height: 18px; accent-color: #1f6b9c; justify-self: start; }
+  pre { margin: 0; height: 190px; overflow: auto; padding: 10px; background: #f3f5f7; border: 1px solid #d9dfe4; border-radius: 6px; font: 13px/1.45 ui-monospace, Menlo, monospace; }
+  svg text { font-family: system-ui, sans-serif; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Home Security System</h1>
+    <p>Arduino Uno with motion, distance, temperature and gas sensors. This page runs the project's sketch.</p>
+  </header>
+  <svg id="circuit" viewBox="199 366 1620 734" role="img" aria-label="Circuit: Arduino Uno, breadboard, three LEDs, buzzer, ultrasonic sensor, temperature sensor, gas sensor, PIR sensor and LCD"></svg>
+  <div class="panel">
+    <section>
+      <h2>Scenarios from the report</h2>
+      <div class="scenes" id="scenes"></div>
+      <label class="row"><span>Movement</span><input type="checkbox" id="motion"><output id="motionOut"></output></label>
+      <label class="row"><span>Distance</span><input type="range" id="distance" min="2" max="336"><output id="distanceOut"></output></label>
+      <label class="row"><span>Temperature</span><input type="range" id="temp" min="-40" max="125"><output id="tempOut"></output></label>
+      <label class="row"><span>Gas reading</span><input type="range" id="gas" min="0" max="1023"><output id="gasOut"></output></label>
+      <label class="row"><span>Buzzer sound</span><input type="checkbox" id="sound"><output></output></label>
+    </section>
+    <section>
+      <h2>Serial monitor</h2>
+      <pre id="serial" tabindex="0"></pre>
+    </section>
+  </div>
+</main>
+<script type="text/plain" id="sketch">/*SKETCH*/</script>
+<script>/*SIM*/</script>
+<script>
+const $ = id => document.getElementById(id);
+const board = new Board($('sketch').textContent);
+
+// Pin positions, laid out like the Tinkercad drawing in the report.
+const D = { 13: 608, 12: 620, 11: 632, 10: 644, 9: 656, 8: 668, 7: 687, 6: 699, 5: 711, 4: 723, 3: 735, 2: 747 };
+const lcdPin = i => 882 + 12 * i;
+const wire = (color, d) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round"/>`;
+const BLACK = '#2b2f33', RED = '#c33', GREEN = '#46a546', YELLOW = '#e6c52e', ORANGE = '#e08a2c', PURPLE = '#6b3f94', BROWN = '#a17a4d', PINK = '#c9378d', CYAN = '#6cbccb', BLUE = '#1c93c9';
+const led = (n, x) => `<g id="led${n}"><circle class="glow" cx="${x}" cy="426" r="26" fill="#ff3b30" opacity="0"/><path class="lens" d="M${x-8} 440v-17a8 8 0 0 1 16 0v17z" fill="#7d1a1a"/></g>`;
+const resistor = (x, y) => `<path d="M${x} ${y-12}v52" stroke="#999" stroke-width="2"/><rect x="${x-5}" y="${y}" width="10" height="28" rx="3" fill="#dcbf86"/><path d="M${x-5} ${y+6}h10" stroke="#7a4a1e" stroke-width="3"/><path d="M${x-5} ${y+13}h10" stroke="#111" stroke-width="3"/><path d="M${x-5} ${y+20}h10" stroke="#c22" stroke-width="3"/>`;
+let holes = '';
+for (let i = 0; i < 30; i++) for (const y of [592, 604, 641, 653, 665, 677, 689, 724, 736, 748, 760, 772, 808, 820]) holes += `<rect x="${860 + 12 * i}" y="${y - 1}" width="3" height="3"/>`;
+
+$('circuit').innerHTML = `
+  <g><rect x="209" y="655" width="60" height="26" rx="8" fill="#2b2f33"/><rect x="262" y="637" width="118" height="62" rx="6" fill="#2b2f33"/><rect x="380" y="649" width="56" height="38" fill="#c9cdd0"/></g>
+  <path d="M472 586h310v56l13 13v140l-13 13v28H472z" fill="#2a6b9e"/>
+  <rect x="441" y="640" width="79" height="58" fill="#e4e6e8"/><rect x="459" y="782" width="66" height="44" rx="3" fill="#202326"/>
+  <rect x="552" y="590" width="126" height="13" fill="#202326"/><rect x="681" y="590" width="97" height="13" fill="#202326"/>
+  <rect x="597" y="820" width="97" height="13" fill="#202326"/><rect x="705" y="820" width="73" height="13" fill="#202326"/>
+  <rect x="602" y="740" width="176" height="44" fill="#26292c"/><circle cx="502" cy="609" r="10" fill="#b5402f"/>
+  <text x="650" y="680" font-size="30" font-weight="700" fill="#fff">UNO</text>
+  <text x="560" y="618" font-size="10" fill="#fff" xml:space="preserve">GND 13 12 11 10 9 8   7 6 5 4 3 2</text>
+  <text x="640" y="815" font-size="10" fill="#fff">5V GND</text><text x="705" y="815" font-size="10" fill="#fff">A0 A1</text><text x="764" y="815" font-size="10" fill="#fff">A5</text>
+  <rect x="837" y="579" width="395" height="255" rx="4" fill="#dcdcdc"/><rect x="837" y="698" width="395" height="12" fill="#cacaca"/>
+  <path d="M855 584h360M855 799h360" stroke="#555"/><path d="M855 613h360M855 829h360" stroke="#c33"/><g fill="#555">${holes}</g>
+  ${led(13, 600)}${led(8, 658)}${led(7, 714)}
+  <circle cx="878" cy="441" r="51" fill="#2b2d30"/><circle cx="878" cy="441" r="9" fill="#c1902f"/>
+  <g id="buzz" opacity="0" fill="none" stroke="#e8c06a" stroke-width="3"><path d="M862 427a22 22 0 0 0 0 28M894 427a22 22 0 0 1 0 28M852 419a34 34 0 0 0 0 44M904 419a34 34 0 0 1 0 44"/></g>
+  <rect x="1023" y="397" width="214" height="94" fill="#0e3a6e"/><g fill="#8b8b8b" stroke="#ddd" stroke-width="9"><circle cx="1067" cy="443" r="33"/><circle cx="1193" cy="443" r="33"/></g><text x="1130" y="432" font-size="12" fill="#fff" text-anchor="middle">HC-SR04</text>
+  <path d="M1113 478v40M1125 478v38M1136 478v44M1148 478v40" stroke="#bbb" stroke-width="3"/>
+  <rect x="849" y="918" width="377" height="168" fill="#4aa368"/><rect x="869" y="943" width="336" height="118" fill="#2e3032"/><rect x="882" y="964" width="312" height="76" fill="#1b2f6b"/><g id="lcd" fill="#e9f2ff"></g>
+  ${wire(BLACK, 'M597 597V440M597 500q0-7 7-7h45q6 0 6-6V440M604 494h100q7 0 7-7V440')}
+  ${wire(BLUE, `M${D[13]} 597V440`)}${wire(PURPLE, `M${D[8]} 597V440H663`)}${wire(PINK, `M${D[7]} 597V514q0-8 8-8h20q6 0 6-6V440`)}
+  ${wire(ORANGE, `M${D[6]} 597V508q0-7 7-7H849V488`)}${wire(BLACK, 'M908 488V501H1070q7 0 7 7V592')}
+  ${wire(YELLOW, `M${D[9]} 597V524q0-8 8-8H1125`)}${wire(YELLOW, `M${D[10]} 597V542q0-8 8-8H1128q8 0 8-8`)}
+  ${wire(RED, 'M1113 516V604')}${wire(BLACK, 'M1148 516V540q0 8-10 8t-13 8V592')}
+  ${wire(GREEN, `M${D[5]} 597V554q0-8 8-8H994q8 0 8 8V924`)}${wire(GREEN, `M${D[4]} 597V562q0-8 8-8H1006q8 0 8 8V924`)}
+  ${wire(GREEN, `M${D[3]} 597V572q0-8 8-8H1018q8 0 8 8V924`)}${wire(GREEN, `M${D[2]} 597V580q0-8 8-8H1030q8 0 8 8V924`)}
+  ${wire(GREEN, `M${D[12]} 597V582q0-7 7-7H911q7 0 7 7V924`)}${wire(GREEN, `M${D[11]} 597V588q0-7 7-7H935q7 0 7 7V924`)}
+  ${wire(BLACK, `M${lcdPin(0)} 924V592M${lcdPin(2)} 924V592M${lcdPin(4)} 924V592`)}${wire(RED, `M${lcdPin(1)} 924V604M${lcdPin(14)} 924V604`)}
+  ${resistor(1064, 604)}${wire(BLACK, `M${lcdPin(15)} 924V644`)}
+  <rect x="1046" y="687" width="32" height="27" rx="6" fill="#303338"/><text x="1062" y="704" font-size="9" fill="#fff" text-anchor="middle">TMP</text>
+  ${wire(ORANGE, 'M1078 692H1089V592M1078 709H1093q8 0 8-8V604')}
+  ${wire(BLACK, 'M1078 701H1086V880q0 8-8 8H731q-8 0-8-8V826')}
+  ${wire(PURPLE, 'M1125 604V665M1148 604V665M1172 604V665M1136 592V836q0 5-6 5t-6-5V790')}${wire(BROWN, 'M1160 592V836q0 5-6 5t-6-5V735')}
+  ${resistor(1124, 757)}${wire(PINK, 'M1172 735V893q0 8-8 8H719q-8 0-8-8V826')}
+  <circle cx="1148" cy="695" r="43" fill="#d4d4d4" stroke="#aaa" stroke-width="4"/><text x="1148" y="699" font-size="12" text-anchor="middle" fill="#444">GAS</text>
+  <circle id="smoke" cx="1148" cy="695" r="95" fill="#555" opacity="0" style="filter:blur(14px)" pointer-events="none"/>
+  ${wire(RED, 'M1345 808H1293q-8 0-8-8V542q0-8-8-8H1193q-8 0-8 8V604M652 826V857q0 8 8 8H1242q8 0 8-8V612q0-8-8-8H1208')}
+  ${wire(PURPLE, 'M1345 820H1281q-8 0-8-8V554q0-8-8-8H1205q-8 0-8 8V592')}
+  ${wire(BLACK, 'M664 826V849q0 8 8 8H1234q8 0 8-8V600q0-8-8-8H1208')}
+  ${wire(CYAN, 'M1345 797H1306q-8 0-8 8V868q0 8-8 8H779q-8 0-8-8V826')}
+  <rect x="1350" y="725" width="117" height="167" fill="#0b6410"/><rect x="1355" y="753" width="107" height="111" fill="#e4eee2"/><circle cx="1409" cy="808" r="53" fill="#e9e9e9" stroke="#c4c4c4"/>
+  <g id="pir" fill="#f04438" opacity="0"><circle cx="1409" cy="786" r="11"/><circle cx="1409" cy="830" r="11"/></g>
+  <text x="1409" y="743" font-size="13" fill="#fff" text-anchor="middle">PIR</text>
+  <path d="M1510 770L1770 640A330 330 0 0 1 1770 976L1510 846A90 90 0 0 0 1510 770z" fill="#dcebdd"/>
+  <path id="sight" stroke="#7d92a0" stroke-dasharray="7 6" stroke-width="2"/>
+  <circle id="intruder" cy="808" r="12" fill="#0f8f9c"/><text id="intruderText" y="786" font-size="17" text-anchor="middle" fill="#1d2b36"></text>`;
+
+// Standard 5x7 LCD font, one byte per column, ASCII 32 to 126.
+const FONT = `0000000000 00005f0000 0007000700 147f147f14 242a7f2a12 2313086462 3649562050 0008070300 001c224100 0041221c00 2a1c7f1c2a 08083e0808 0080703000 0808080808 0000606000 2010080402
+  3e5149453e 00427f4000 7249494946 2141494d33 1814127f10 2745454539 3c4a494931 4121110907 3649494936 464949291e 0000140000 0040340000 0008142241 1414141414 0041221408 0201590906
+  3e415d594e 7c1211127c 7f49494936 3e41414122 7f4141413e 7f49494941 7f09090901 3e41415173 7f0808087f 00417f4100 2040413f01 7f08142241 7f40404040 7f021c027f 7f0408107f 3e4141413e
+  7f09090906 3e4151215e 7f09192946 2649494932 03017f0103 3f4040403f 1f2040201f 3f4038403f 6314081463 0304780403 6159494d43 007f414141 0204081020 004141417f 0402010204 4040404040
+  0003070800 2054547840 7f28444438 3844444428 384444287f 3854545418 00087e0902 18a4a49c78 7f08040478 00447d4000 2040403d00 7f10284400 00417f4000 7c04780478 7c08040478 3844444438
+  fc18242418 18242418fc 7c08040408 4854545424 04043f4424 3c4040207c 1c2040201c 3c4030403c 4428102844 4c9090907c 4464544c44 0008364100 0000770000 0041360800 0201020402`.split(/\s+/);
+
+function drawLcd() {
+  const { cells, glyphs } = board.lcd;
+  let d = '';
+  cells.forEach((code, n) => {
+    const x0 = 890 + (n % 16) * 18.6, y0 = 970 + (n >> 4) * 34;
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 5; c++) {
+      const on = code < 8 ? (glyphs[code]?.[r] >> (4 - c)) & 1
+        : (parseInt(FONT[code - 32].substr(c * 2, 2), 16) >> r) & 1;
+      if (on) d += `M${(x0 + c * 3.2).toFixed(1)} ${(y0 + r * 3.7).toFixed(1)}h2.8v3.3h-2.8z`;
+    }
+  });
+  $('lcd').innerHTML = `<path d="${d}"/>`;
+}
+
+let audio, gain;
+$('sound').onchange = () => {
+  if (!audio) {
+    audio = new AudioContext(); gain = audio.createGain(); gain.gain.value = 0;
+    const osc = audio.createOscillator(); osc.type = 'square'; osc.frequency.value = 2300;
+    osc.connect(gain).connect(audio.destination); osc.start();
+  }
+  audio.resume(); render();
+};
+
+function render() {
+  for (const n of [13, 8, 7]) {
+    const g = $('led' + n), on = board.pins[n];
+    g.querySelector('.glow').setAttribute('opacity', on ? .35 : 0);
+    g.querySelector('.lens').setAttribute('fill', on ? '#ff3b30' : '#7d1a1a');
+  }
+  $('buzz').setAttribute('opacity', board.pins[6]);
+  if (gain) gain.gain.value = board.pins[6] && $('sound').checked ? 0.04 : 0;
+  drawLcd();
+  $('serial').textContent = board.serial.split('\r\n').slice(-60).join('\n');
+  $('serial').scrollTop = 1e6;
+}
+
+const SCENES = [
+  ['All quiet', { motion: false, distance: 300, temp: 25, gas: 60 }],
+  ['6.1 Intruder at a distance', { motion: true, distance: 210, temp: 25, gas: 60 }],
+  ['6.2 Intruder close', { motion: true, distance: 130, temp: 25, gas: 60 }],
+  ['6.3 Intruder very close', { motion: true, distance: 50, temp: 25, gas: 60 }],
+  ['6.4 Fire', { motion: false, distance: 300, temp: 95, gas: 60 }],
+  ['6.5 Smoke', { motion: false, distance: 300, temp: 25, gas: 400 }],
+];
+SCENES.forEach(([name, values]) => {
+  const b = document.createElement('button');
+  b.textContent = name;
+  b.onclick = () => { Object.assign(board.inputs, values); showInputs(); };
+  $('scenes').append(b);
+});
+
+function showInputs() {
+  const i = board.inputs;
+  $('motion').checked = i.motion;
+  for (const k of ['distance', 'temp', 'gas']) $(k).value = i[k];
+  $('motionOut').textContent = i.motion ? 'yes' : 'no';
+  $('distanceOut').textContent = i.distance + ' cm';
+  $('tempOut').textContent = i.temp + ' °C';
+  $('gasOut').textContent = i.gas;
+  const x = 1500 + i.distance * 0.8;
+  $('intruder').setAttribute('cx', x); $('intruderText').setAttribute('x', x);
+  $('intruderText').textContent = i.distance + ' cm';
+  $('sight').setAttribute('d', `M1467 808H${x}`);
+  $('pir').setAttribute('opacity', i.motion ? .8 : 0);
+  $('smoke').setAttribute('opacity', i.gas >= 100 ? .25 + i.gas / 2500 : 0);
+  [...$('scenes').children].forEach((b, n) =>
+    b.setAttribute('aria-pressed', Object.entries(SCENES[n][1]).every(([k, v]) => i[k] === v)));
+}
+for (const k of ['distance', 'temp', 'gas']) $(k).oninput = e => { board.inputs[k] = +e.target.value; showInputs(); };
+$('motion').onchange = e => { board.inputs.motion = e.target.checked; showInputs(); };
+
+function run() {
+  const ms = board.step();
+  render();
+  setTimeout(run, ms);
+}
+showInputs();
+run();
+</script>
+</body>
+</html>
